@@ -1,0 +1,52 @@
+# ============================================================================
+# Sentinel-Trap — Docker Compose (Local Development / Manual Deployment)
+# ============================================================================
+# This file is for manual deployment or local testing.
+# The startup.sh script generates an identical inline version on the VM.
+#
+# Usage:
+#   docker compose up -d          # Start honeypot
+#   docker compose logs -f        # Watch container logs
+#   docker compose restart cowrie  # Reset honeypot (wipe attacker changes)
+#   docker compose down            # Stop and remove
+# ============================================================================
+
+services:
+  cowrie:
+    image: cowrie/cowrie:latest
+    container_name: cowrie
+    restart: always
+
+    ports:
+      # Host:Container — Route port 22 traffic into Cowrie's SSH emulator
+      - "22:2222"
+      # Optional: Telnet honeypot
+      - "23:2223"
+
+    volumes:
+      # Persist logs to a named volume (survives container restarts)
+      - cowrie-logs:/cowrie/cowrie-git/var
+      # Optional: Mount custom config (uncomment if using cowrie.cfg)
+      # - ./cowrie.cfg:/cowrie/cowrie-git/etc/cowrie.cfg:ro
+
+    environment:
+      # Set a realistic-looking hostname to fool attackers
+      - COWRIE_HOSTNAME=prod-web-server-01
+
+    # Resource limits — protect the e2-micro (1 vCPU, 1GB RAM)
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.50"
+
+    # Limit Docker's own logging to prevent disk fill
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  cowrie-logs:
+    name: cowrie-logs

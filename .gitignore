@@ -1,0 +1,25 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+.terraform.lock.hcl
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+env/
+venv/
+.env
+
+# Project Specific
+dashboard/cache.json
+/tmp/cowrie_live.json
+/tmp/cowrie_sync_tmp.json
+*.log
+
+# OS
+.DS_Store
+.idea/
+.vscode/

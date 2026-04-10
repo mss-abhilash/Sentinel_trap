@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentinel-Trap — Analytics</title>
+    <meta name="description" content="SSH Honeypot Analytics Dashboard">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg: #0d0d0d; --card: #141414; --surface: #1a1a1a; --hover: #1f1f1f;
+            --border: #222; --border2: #2a2a2a;
+            --text: #d4d4d4; --sec: #777; --muted: #444;
+            --accent: #87BAC3; --accent-dim: rgba(135,186,195,0.15);
+            --red: #c0392b; --red-dim: rgba(192,57,43,0.12);
+            --orange: #d4770b; --green: #27ae60;
+            --font: 'Inter',-apple-system,system-ui,sans-serif;
+            --mono: 'JetBrains Mono',monospace;
+            --r: 6px;
+        }
+        *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+        html{font-size:13px} body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh}
+        ::-webkit-scrollbar{width:5px;height:5px} ::-webkit-scrollbar-track{background:var(--bg)} ::-webkit-scrollbar-thumb{background:#333;border-radius:3px}
+
+        .hd{position:sticky;top:0;z-index:50;background:rgba(13,13,13,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:.6rem 1.5rem;display:flex;align-items:center;justify-content:space-between}
+        .hd-l{display:flex;align-items:center;gap:.6rem}
+        .hd-dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+        .hd-t{font-size:.95rem;font-weight:600;letter-spacing:.04em}
+        .hd-s{color:var(--muted);font-weight:300;margin:0 .1rem}
+        .hd-sub{font-size:.8rem;color:var(--sec);font-weight:400}
+        .hd-r{display:flex;align-items:center;gap:.8rem}
+        .live{display:flex;align-items:center;gap:.35rem;font-size:.7rem;font-weight:500;color:var(--green);text-transform:uppercase;letter-spacing:.06em}
+        .live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 2s ease-in-out infinite}
+        @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+        .tmr{font-size:.7rem;color:var(--muted);font-family:var(--mono)}
+
+        .dash{max-width:1520px;margin:0 auto;padding:1rem 1.25rem;display:flex;flex-direction:column;gap:1rem}
+
+        .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:.75rem}
+        .st{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1rem 1.1rem}
+        .st-v{font-size:1.75rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+        .st-l{font-size:.7rem;color:var(--sec);margin-top:.3rem;text-transform:uppercase;letter-spacing:.06em;font-weight:500}
+
+        .g1{display:grid;grid-template-columns:1fr;gap:1rem}
+        .g2{display:grid;grid-template-columns:2fr 1fr;gap:1rem}
+        .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem}
+        .gh{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+
+        .p{background:var(--card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+        .p-h{padding:.7rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+        .p-t{font-size:.8rem;font-weight:600}
+        .p-b{font-size:.65rem;padding:.1rem .45rem;border-radius:3px;background:var(--surface);color:var(--sec);font-family:var(--mono);font-weight:500;border:1px solid var(--border2)}
+        .p-bd{padding:.8rem 1rem}
+        .p-f{padding:0}
+
+        .map-w{position:relative;width:100%;height:380px;background:var(--bg);overflow:hidden}
+        #map-c{position:absolute;top:0;left:0;width:100%;height:100%}
+        .map-d{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+        .md{position:absolute;border-radius:50%;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer}
+        .md-i{width:100%;height:100%;border-radius:50%;background:var(--red);box-shadow:0 0 6px rgba(192,57,43,.5);animation:dp 2.5s ease-in-out infinite}
+        .md-t{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#1a1a1a;border:1px solid #333;border-radius:4px;padding:.35rem .55rem;white-space:nowrap;font-size:.7rem;opacity:0;transition:opacity .15s;pointer-events:none;z-index:5}
+        .md:hover .md-t{opacity:1}
+        .md-t strong{color:var(--red);font-family:var(--mono)} .md-t .g{color:var(--sec);font-size:.65rem} .md-t .c{color:var(--accent);font-family:var(--mono);font-weight:600}
+        @keyframes dp{0%,100%{opacity:.7}50%{opacity:1}}
+        .map-i{position:absolute;top:12px;left:14px}
+        .map-iv{font-size:1.5rem;font-weight:700;line-height:1}
+        .map-il{font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+
+        .ch{position:relative;width:100%;height:240px}
+
+        .bars{display:flex;flex-direction:column;gap:.25rem}
+        .br{display:flex;align-items:center;gap:.5rem;padding:.25rem 0}
+        .br-i{width:1.2rem;text-align:right;font-size:.65rem;color:var(--muted);font-family:var(--mono);font-weight:500}
+        .br-n{min-width:100px;font-size:.8rem;font-family:var(--mono);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .br-t{flex:1;height:14px;background:var(--bg);border-radius:2px;overflow:hidden}
+        .br-f{height:100%;border-radius:2px;transition:width .4s ease}
+        .br-f.r{background:var(--red)} .br-f.a{background:var(--accent);opacity:.6}
+        .br-c{min-width:2rem;text-align:right;font-size:.75rem;font-family:var(--mono);color:var(--sec);font-weight:500}
+
+        .feed{max-height:460px;overflow-y:auto}
+        .fr{display:flex;align-items:flex-start;gap:.6rem;padding:.5rem 1rem;border-bottom:1px solid var(--border);font-size:.78rem}
+        .fr:last-child{border-bottom:none}
+        .ft{flex-shrink:0;font-size:.6rem;font-weight:600;padding:.1rem .35rem;border-radius:2px;text-transform:uppercase;letter-spacing:.04em}
+        .ft.conn{background:var(--red-dim);color:var(--red)} .ft.fail{background:rgba(212,119,11,.12);color:var(--orange)} .ft.ok{background:rgba(39,174,96,.12);color:var(--green)} .ft.cmd{background:var(--accent-dim);color:var(--accent)} .ft.dl{background:var(--red-dim);color:var(--red)}
+        .fb{flex:1;min-width:0;line-height:1.4} .fb .ip{color:var(--red);font-family:var(--mono);font-weight:500}
+        .fts{flex-shrink:0;font-size:.65rem;color:var(--muted);font-family:var(--mono)}
+
+        .ir{display:grid;grid-template-columns:1.8rem 1fr auto;gap:.5rem;align-items:center;padding:.4rem 0;border-bottom:1px solid var(--border)}
+        .ir:last-child{border-bottom:none}
+        .ir-i{font-size:.65rem;color:var(--muted);text-align:center;font-family:var(--mono)}
+        .ir-a{font-size:.8rem;font-family:var(--mono);color:var(--red);font-weight:500}
+        .ir-g{font-size:.65rem;color:var(--sec)}
+        .ir-c{font-size:.8rem;font-family:var(--mono);color:var(--accent);font-weight:600}
+
+        .cr{display:flex;align-items:center;gap:.5rem;padding:.25rem 0}
+        .cr-n{min-width:90px;font-size:.78rem;font-weight:500}
+        .cr-b{flex:1;height:10px;background:var(--bg);border-radius:2px;overflow:hidden}
+        .cr-f{height:100%;border-radius:2px;background:var(--accent);opacity:.5;transition:width .4s ease}
+        .cr-c{min-width:1.8rem;text-align:right;font-size:.7rem;font-family:var(--mono);color:var(--sec)}
+
+        .cmds{display:flex;flex-direction:column;gap:.2rem;max-height:350px;overflow-y:auto}
+        .cm{display:flex;align-items:center;gap:.4rem;padding:.3rem .5rem;background:var(--bg);border-radius:3px;font-family:var(--mono);font-size:.78rem}
+        .cm-p{color:var(--green);font-weight:600;flex-shrink:0} .cm-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .cm-ip{margin-left:auto;font-size:.6rem;color:var(--muted);flex-shrink:0}
+
+        .empty{padding:2rem;text-align:center;color:var(--muted);font-size:.8rem}
+
+        @media(max-width:1100px){.g3{grid-template-columns:1fr 1fr}}
+        @media(max-width:900px){.g2,.gh,.g3{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}}
+        @media(max-width:500px){.stats{grid-template-columns:repeat(2,1fr)}}
+    </style>
+</head>
+<body>
+
+<header class="hd">
+    <div class="hd-l">
+        <span class="hd-dot"></span>
+        <span class="hd-t">SENTINEL-TRAP</span>
+        <span class="hd-s">/</span>
+        <span class="hd-sub">Honeypot Analytics</span>
+    </div>
+    <div class="hd-r">
+        <div class="live"><span class="live-dot"></span><span id="st-txt">LIVE</span></div>
+        <span class="tmr" id="tmr"></span>
+    </div>
+</header>
+
+<main class="dash">
+
+    <section class="stats">
+        <div class="st"><div class="st-v" id="v-ip">0</div><div class="st-l">Unique IPs</div></div>
+        <div class="st"><div class="st-v" id="v-att">0</div><div class="st-l">Login Attempts</div></div>
+        <div class="st"><div class="st-v" id="v-ok">0</div><div class="st-l">Accepted</div></div>
+        <div class="st"><div class="st-v" id="v-cmd">0</div><div class="st-l">Commands</div></div>
+        <div class="st"><div class="st-v" id="v-ses">0</div><div class="st-l">Sessions</div></div>
+    </section>
+
+    <section class="g1">
+        <div class="p">
+            <div class="p-h"><span class="p-t">Global Attack Map</span><span class="p-b" id="m-b">0 sources</span></div>
+            <div class="map-w">
+                <canvas id="map-c"></canvas>
+                <div class="map-d" id="map-d"></div>
+                <div class="map-i"><div class="map-iv" id="m-t">0</div><div class="map-il">Attack Sources</div></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="g2">
+        <div class="p">
+            <div class="p-h"><span class="p-t">Attack Timeline</span><span class="p-b">48h</span></div>
+            <div class="p-bd"><div class="ch"><canvas id="tl-chart"></canvas></div></div>
+        </div>
+        <div class="p">
+            <div class="p-h"><span class="p-t">Live Feed</span><span class="p-b" id="f-b">0</span></div>
+            <div class="p-f"><div class="feed" id="feed"><div class="empty">Waiting for connections...</div></div></div>
+        </div>
+    </section>
+
+    <section class="g3">
+        <div class="p">
+            <div class="p-h"><span class="p-t">Top Passwords</span></div>
+            <div class="p-bd"><div class="bars" id="pw"><div class="empty">No data</div></div></div>
+        </div>
+        <div class="p">
+            <div class="p-h"><span class="p-t">Top Usernames</span></div>
+            <div class="p-bd"><div class="bars" id="usr"><div class="empty">No data</div></div></div>
+        </div>
+        <div class="p">
+            <div class="p-h"><span class="p-t">Attack Origins</span></div>
+            <div class="p-bd"><div id="ctry"><div class="empty">No data</div></div></div>
+        </div>
+    </section>
+
+    <section class="gh">
+        <div class="p">
+            <div class="p-h"><span class="p-t">Top Attacking IPs</span><span class="p-b" id="ip-b">0</span></div>
+            <div class="p-bd"><div id="ips"><div class="empty">No data</div></div></div>
+        </div>
+        <div class="p">
+            <div class="p-h"><span class="p-t">Attacker Commands</span><span class="p-b" id="cm-b">0</span></div>
+            <div class="p-bd"><div class="cmds" id="cmds"><div class="empty">No data</div></div></div>
+        </div>
+    </section>
+</main>
+
+<script>
+const API='/api/stats', INT=5000;
+Chart.defaults.color='#555'; Chart.defaults.borderColor='#222'; Chart.defaults.font.family="'Inter',sans-serif";
+let tlC=null, cd=5;
+const CLR=['#87BAC3','#53629E','#473472','#c0392b','#d4770b','#27ae60','#8e44ad','#2980b9'];
+
+// World map dot-matrix (72x36, 5° per cell)
+const W=[
+"000000000000000000000000000000000000000000000000000000000000000000000000",
+"000000000000000000000000000001110000011100000000000000000000000000000000",
+"000000000000000011000000001111111001111110000000000000001100000000000000",
+"000000001111111111100000011111111111111111100000001111111111100000000000",
+"000000011111111111100001111111111111111111100000011111111111110000000000",
+"000000001111111111110001111111111111111111111001111111111111111000000000",
+"000000001111111111111001111111111111111111111111111111111111111100000000",
+"000000000011111111111001111111111111111111111111111111111111111100000000",
+"000000000011111111111001111111111111111111111111111111111111111110000000",
+"000000000001111111111000111111111111111111111111111111111111111100000000",
+"000000000001111111111000011111111111111111111111111111111111111100000000",
+"000000000001111111110000001111111111111111111111111111111111110000000000",
+"000000000000111111100000000011111111111111111111111111111111100000000000",
+"000000000000011111000000000001111111111111111111111111111110000000000000",
+"000000000000001110000000000000111111111111011111111111111100000000000000",
+"000000000000000110000000000000011111111100011111111111111000000000000000",
+"000000000000000110000000000000001111111000001111111111110000000000000000",
+"000000000000000100000000000000001111111000001111111111100000000000000000",
+"000000000000001100000000000000000111110000000011111111000000000000000000",
+"000000000000001100000000000000000011110000000001111110000000000000000000",
+"000000000000001100000000000000000001100000000000111100000000000000000000",
+"000000000000001110000000000000000001100000000000011100000000000000000000",
+"000000000000001110000000000000000001000000000000001100000000000000000000",
+"000000000000000110000000000000000001000000000000001100000001100000000000",
+"000000000000000110000000000000000000000000000000001110000011110000000000",
+"000000000000000010000000000000000000000000000000000110000011110000000000",
+"000000000000000010000000000000000000000000000000000100000011110000000000",
+"000000000000000010000000000000000000000000000000000000000011110000000000",
+"000000000000000000000000000000000000000000000000000000000011100000000000",
+"000000000000000000000000000000000000000000000000000000000001100000000000",
+"000000000000000000000000000000000000000000000000000000000001100000000000",
+"000000000000000000000000000000000000000000000000000000000000100000000000",
+"000000000000000000000000000000000000000000000000000000000000000000000000",
+"000000000000000000000000000000000000000000000000000000000000000000000110",
+"000000000000000000000000000000000000000000000000000000000000000000000110",
+"000000000000000000000000000000000000000000000000000000000000000000000000",
+];
+
+function drawMap(){
+    const cv=document.getElementById('map-c'),ct=cv.parentElement,dp=window.devicePixelRatio||1;
+    cv.width=ct.offsetWidth*dp;cv.height=ct.offsetHeight*dp;
+    cv.style.width=ct.offsetWidth+'px';cv.style.height=ct.offsetHeight+'px';
+    const c=cv.getContext('2d');c.scale(dp,dp);
+    const Ww=ct.offsetWidth,Hh=ct.offsetHeight,rows=W.length,cols=W[0].length;
+    const cw=Ww/cols,ch=Hh/rows;c.clearRect(0,0,Ww,Hh);
+    for(let r=0;r<rows;r++)for(let i=0;i<cols;i++){
+        c.beginPath();c.arc(i*cw+cw/2,r*ch+ch/2,1.8,0,Math.PI*2);
+        c.fillStyle=W[r][i]==='1'?'#2a2a2a':'#111';c.fill();
+    }
+}
+
+function esc(s){if(!s)return'';const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function fmt(n){return n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':n.toString()}
+
+function updateMap(am,s){
+    const ov=document.getElementById('map-d'),ct=document.querySelector('.map-w');
+    const bv=document.getElementById('m-b'),tv=document.getElementById('m-t');
+    const Ww=ct.offsetWidth,Hh=ct.offsetHeight,ips=s?s.unique_ips:0;
+    tv.textContent=ips;
+    if(!am||!am.length){ov.innerHTML='';bv.textContent=ips+' sources';return}
+    bv.textContent=am.length+' sources';
+    const mx=Math.max(...am.map(p=>p.count),1);
+    ov.innerHTML=am.map((p,i)=>{
+        const x=((p.lon+180)/360)*Ww,y=((90-p.lat)/180)*Hh,sz=6+(p.count/mx)*16,dl=(i*.2)%2.5;
+        return`<div class="md" style="left:${x}px;top:${y}px;width:${sz}px;height:${sz}px"><div class="md-i" style="animation-delay:${dl}s"></div><div class="md-t"><strong>${esc(p.ip)}</strong><br><span class="g">${esc(p.city||'')}, ${esc(p.country||'Unknown')}</span><br><span class="c">${p.count} attacks</span></div></div>`;
+    }).join('');
+}
+
+function updateStats(s){
+    document.getElementById('v-ip').textContent=fmt(s.unique_ips);
+    document.getElementById('v-att').textContent=fmt(s.login_attempts);
+    document.getElementById('v-ok').textContent=fmt(s.login_successes);
+    document.getElementById('v-cmd').textContent=fmt(s.commands_executed);
+    document.getElementById('v-ses').textContent=fmt(s.total_sessions);
+}
+
+function updateTL(tl){
+    const ctx=document.getElementById('tl-chart'),lb=tl.map(t=>(t.time.split(' ')[1]||t.time)),vl=tl.map(t=>t.count);
+    if(tlC){tlC.data.labels=lb;tlC.data.datasets[0].data=vl;tlC.update('none');return}
+    tlC=new Chart(ctx,{type:'line',data:{labels:lb,datasets:[{data:vl,borderColor:'#87BAC3',backgroundColor:c=>{const g=c.chart.ctx.createLinearGradient(0,0,0,240);g.addColorStop(0,'rgba(135,186,195,.12)');g.addColorStop(1,'rgba(135,186,195,0)');return g},fill:true,tension:.35,pointRadius:0,pointHoverRadius:4,borderWidth:1.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#1a1a1a',borderColor:'#333',borderWidth:1,titleColor:'#d4d4d4',bodyColor:'#999',padding:8,cornerRadius:4}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:10,font:{size:10}}},y:{beginAtZero:true,grid:{color:'#1a1a1a'},ticks:{font:{size:10}}}},interaction:{mode:'index',intersect:false}}});
+}
+
+function renderBars(el,items,key,ckey,cls){
+    if(!items||!items.length){el.innerHTML='<div class="empty">No data</div>';return}
+    const mx=items[0][ckey];
+    el.innerHTML=items.slice(0,10).map((it,i)=>`<div class="br"><span class="br-i">${i+1}</span><span class="br-n">${esc(it[key])}</span><div class="br-t"><div class="br-f ${cls}" style="width:${mx>0?it[ckey]/mx*100:0}%"></div></div><span class="br-c">${fmt(it[ckey])}</span></div>`).join('');
+}
+
+function updateFeed(ev){
+    const el=document.getElementById('feed'),b=document.getElementById('f-b');
+    if(!ev||!ev.length){el.innerHTML='<div class="empty">Waiting for connections...</div>';b.textContent='0';return}
+    b.textContent=ev.length;
+    const tm={connection:'conn',login_failed:'fail',login_success:'ok',command:'cmd',download:'dl'};
+    el.innerHTML=ev.slice(0,50).map(e=>{
+        const ts=e.timestamp?(e.timestamp.split('T')[1]||'').slice(0,8):'';
+        const msg=esc(e.message).replace(/(\d+\.\d+\.\d+\.\d+)/g,'<span class="ip">$1</span>');
+        return`<div class="fr"><span class="ft ${tm[e.type]||'conn'}">${e.type.replace('_',' ')}</span><span class="fb">${msg}</span><span class="fts">${ts}</span></div>`;
+    }).join('');
+}
+
+function updateIPs(ips){
+    const el=document.getElementById('ips'),b=document.getElementById('ip-b');
+    if(!ips||!ips.length){el.innerHTML='<div class="empty">No data</div>';b.textContent='0';return}
+    b.textContent=ips.length;
+    el.innerHTML=ips.slice(0,15).map((ip,i)=>{
+        const g=ip.geo||{},loc=g.city?g.city+', '+g.country:(g.country||'Unknown');
+        return`<div class="ir"><span class="ir-i">${i+1}</span><div><span class="ir-a">${esc(ip.ip)}</span><br><span class="ir-g">${esc(loc)}</span></div><span class="ir-c">${fmt(ip.count)}</span></div>`;
+    }).join('');
+}
+
+function updateCtry(c){
+    const el=document.getElementById('ctry');
+    if(!c||!c.length){el.innerHTML='<div class="empty">No data</div>';return}
+    const mx=c[0].count;
+    el.innerHTML=c.slice(0,10).map(x=>`<div class="cr"><span class="cr-n">${esc(x.country)}</span><div class="cr-b"><div class="cr-f" style="width:${mx>0?x.count/mx*100:0}%"></div></div><span class="cr-c">${fmt(x.count)}</span></div>`).join('');
+}
+
+function updateCmds(cmds){
+    const el=document.getElementById('cmds'),b=document.getElementById('cm-b');
+    if(!cmds||!cmds.length){el.innerHTML='<div class="empty">No data</div>';b.textContent='0';return}
+    b.textContent=cmds.length;
+    el.innerHTML=cmds.slice(0,30).map(c=>`<div class="cm"><span class="cm-p">$</span><span class="cm-t">${esc(c.command)}</span><span class="cm-ip">${esc(c.ip||'')}</span></div>`).join('');
+}
+
+async function load(){
+    try{
+        const r=await fetch(API);if(!r.ok)throw r.status;const d=await r.json();
+        updateStats(d.summary);updateMap(d.attack_map,d.summary);updateTL(d.timeline);
+        updateFeed(d.recent_events);renderBars(document.getElementById('pw'),d.top_passwords,'password','count','r');
+        renderBars(document.getElementById('usr'),d.top_usernames,'username','count','a');
+        updateIPs(d.top_ips);updateCtry(d.countries);updateCmds(d.commands);
+        document.getElementById('st-txt').textContent='LIVE';
+    }catch(e){console.error(e);document.getElementById('st-txt').textContent='OFFLINE'}
+}
+
+window.addEventListener('DOMContentLoaded',()=>{drawMap();load();setInterval(()=>{cd--;if(cd<=0){cd=INT/1000;load()}document.getElementById('tmr').textContent=cd+'s'},1000)});
+window.addEventListener('resize',drawMap);
+</script>
+</body>
+</html>
