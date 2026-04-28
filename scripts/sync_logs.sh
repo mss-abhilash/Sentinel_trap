@@ -2,7 +2,7 @@
 # sync_logs.sh — Continuously sync Cowrie logs from VM to local machine
 # Uses atomic file replacement so the dashboard never sees an empty file.
 
-VM_ZONE="us-central1-b"
+VM_ZONE="us-central1-a"
 VM_NAME="sentinel-trap"
 PROJECT="sentinel-trap-2026"
 REMOTE_LOG="/var/lib/docker/volumes/cowrie-logs/_data/log/cowrie/cowrie.json"
