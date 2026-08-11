@@ -23,3 +23,6 @@ dashboard/cache.json
 .DS_Store
 .idea/
 .vscode/
+
+# Chat exports
+Setting Up Sentinel Trap.md

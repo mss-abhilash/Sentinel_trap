@@ -51,7 +51,7 @@ If you have previously shut down the project with `terraform destroy`, follow th
 **1. Redeploy the Cloud Infrastructure**
 ```bash
 cd terraform
-terraform apply -var="project_id=sentinel-trap-2026"
+terraform apply -var="project_id=YOUR_PROJECT_ID"
 # Type 'yes' when prompted.
 ```
 

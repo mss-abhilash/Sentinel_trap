@@ -4,7 +4,7 @@
 
 VM_ZONE="us-central1-a"
 VM_NAME="sentinel-trap"
-PROJECT="sentinel-trap-2026"
+PROJECT="YOUR_PROJECT_ID"    # <-- Replace with your GCP project ID
 REMOTE_LOG="/var/lib/docker/volumes/cowrie-logs/_data/log/cowrie/cowrie.json"
 LOCAL_LOG="/tmp/cowrie_live.json"
 TMP_LOG="/tmp/cowrie_sync_tmp.json"
